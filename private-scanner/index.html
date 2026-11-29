@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>Vault private scanner test</title><link rel="stylesheet" href="scanner.css"></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https: data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer"><title>Vault private scanner test</title><link rel="stylesheet" href="scanner.css?v=2"></head>
 <body><main><h1>Private card scanner <small>Guided test</small></h1>
-<p>Align one upright card inside the guide. Camera frames are matched on this device, not uploaded. Verify the exact printing before adding it. No automatic additions.</p>
+<p>Align one upright card inside the guide and tap the camera. Confirm the best match if it is correct. Camera frames stay on this device.</p>
 <p id="status" role="status">Loading reference index...</p>
-<div class="controls"><button id="start" disabled>Start rear camera</button><button id="stop" disabled>Stop camera</button><button id="scan" disabled>Scan card</button></div>
-<div id="stage" hidden><video id="video" autoplay muted playsinline></video><div id="guide" aria-hidden="true"></div></div>
-<h2>Possible matches</h2><div id="matches"></div><h2>Confirmed scans</h2><div id="queue"></div>
+<div class="controls"><button id="start" disabled>Start rear camera</button><button id="stop" disabled>Stop camera</button></div>
+<div id="stage" hidden><video id="video" autoplay muted playsinline></video><div id="guide" aria-hidden="true"></div><button id="scan" class="camera-tap" aria-label="Scan card by tapping camera" disabled><span>Tap camera to scan</span></button><div id="matches" aria-live="polite" hidden></div></div>
+<h2>Confirmed scans</h2><div id="queue"></div>
 <div class="controls"><button id="send" hidden disabled>Review and add to Vault</button><button id="copy" disabled>Copy card codes</button><button id="clear" disabled>Clear queue</button></div>
 <textarea id="export" readonly aria-label="Card codes for bulk entry" rows="4" hidden></textarea>
 <p>Artwork matching can confuse foil, signature, alternate art, or similar cards. If no candidate is correct, use manual card search.</p>
-</main><script type="module" src="scanner.mjs"></script></body></html>
+</main><script type="module" src="scanner.mjs?v=2"></script></body></html>

@@ -25,8 +25,10 @@ jobs:
           tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/tesseract-core-lstm.wasm.js > private-scanner/vendor/tesseract-core-lstm.wasm.js
           tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/tesseract-core-lstm.wasm > private-scanner/vendor/tesseract-core-lstm.wasm
           tar -xOf "$TMP/tesseract.js-data-eng-1.0.0.tgz" package/4.0.0_best_int/eng.traineddata.gz > private-scanner/vendor/eng.traineddata.gz
-          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/LICENSE > private-scanner/vendor/LICENSE-tesseract
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/LICENSE.md > private-scanner/vendor/LICENSE-tesseract
           tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/LICENSE > private-scanner/vendor/LICENSE-core
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/tesseract.min.js.LICENSE.txt > private-scanner/vendor/tesseract.min.js.LICENSE.txt
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/worker.min.js.LICENSE.txt > private-scanner/vendor/worker.min.js.LICENSE.txt
           printf '%s\n' 'English trained data: @tesseract.js-data/eng 1.0.0 (Apache-2.0), https://github.com/naptha/tessdata' > private-scanner/vendor/NOTICE
           sha256sum private-scanner/vendor/* > private-scanner/vendor.sha256
           for file in private-scanner/*.mjs; do node --check "$file"; done

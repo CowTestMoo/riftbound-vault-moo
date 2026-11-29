@@ -1,0 +1,51 @@
+name: Build private OCR assets
+on:
+  push:
+    branches: [scanner-ocr-upgrade]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned local assets
+        run: |
+          set -euo pipefail
+          TMP=$(mktemp -d)
+          mkdir -p private-scanner/vendor
+          npm pack --ignore-scripts --pack-destination "$TMP" tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/tesseract.min.js > private-scanner/vendor/tesseract.min.js
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/worker.min.js > private-scanner/vendor/worker.min.js
+          tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/tesseract-core-lstm.wasm.js > private-scanner/vendor/tesseract-core-lstm.wasm.js
+          tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/tesseract-core-lstm.wasm > private-scanner/vendor/tesseract-core-lstm.wasm
+          tar -xOf "$TMP/tesseract.js-data-eng-1.0.0.tgz" package/4.0.0_best_int/eng.traineddata.gz > private-scanner/vendor/eng.traineddata.gz
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/LICENSE.md > private-scanner/vendor/LICENSE-tesseract
+          tar -xOf "$TMP/tesseract.js-core-5.1.1.tgz" package/LICENSE > private-scanner/vendor/LICENSE-core
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/tesseract.min.js.LICENSE.txt > private-scanner/vendor/tesseract.min.js.LICENSE.txt
+          tar -xOf "$TMP/tesseract.js-5.1.1.tgz" package/dist/worker.min.js.LICENSE.txt > private-scanner/vendor/worker.min.js.LICENSE.txt
+          printf '%s\n' 'English trained data: @tesseract.js-data/eng 1.0.0 (Apache-2.0), https://github.com/naptha/tessdata' > private-scanner/vendor/NOTICE
+          sha256sum private-scanner/vendor/* > private-scanner/vendor.sha256
+          for file in private-scanner/*.mjs; do node --check "$file"; done
+          node --test tests/scanner-verification.test.mjs
+      - name: Verify local OCR in Chromium
+        run: |
+          npm install --no-save --ignore-scripts @playwright/test@1.55.0
+          npx playwright install --with-deps chromium
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/ocr-http.log 2>&1 &
+          node tests/scanner-ocr-browser.cjs
+      - name: Commit verified assets
+        if: github.ref == 'refs/heads/scanner-ocr-upgrade'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add private-scanner/vendor private-scanner/vendor.sha256
+          if ! git diff --cached --quiet; then
+            git commit -m "Vendor verified local OCR runtime"
+            git push origin HEAD:scanner-ocr-upgrade
+          fi

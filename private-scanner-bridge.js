@@ -1,0 +1,13 @@
+(() => {
+  'use strict';
+  let dialog=null, frame=null, handling=false;
+  function close(){if(!dialog)return;dialog.close();dialog.remove();dialog=null;frame=null;}
+  function open(){if(dialog)return;dialog=document.createElement('dialog');dialog.style.cssText='width:min(96vw,680px);height:90vh;padding:12px;background:#121622;color:white;border:1px solid #536680;border-radius:12px;';const b=document.createElement('button');b.className='ghost-btn';b.textContent='Close scanner';b.onclick=close;frame=document.createElement('iframe');frame.title='Private guided scanner';frame.src=new URL('private-scanner/index.html',document.baseURI).href;frame.allow='camera';frame.style.cssText='display:block;width:100%;height:calc(100% - 48px);border:0;';dialog.append(b,frame);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});document.body.append(dialog);dialog.showModal();}
+  document.addEventListener('click',e=>{if(e.target.closest?.('[data-private-scanner]'))open();});
+  window.addEventListener('message',e=>{if(handling||!frame||e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=='vault-private-scan-review')return;
+    const source=e.source, app=window.RiftboundApp, entries=e.data.entries;let added=[];let message='No changes made.';handling=true;
+    try{if(!app||!Array.isArray(entries)||!entries.length||entries.length>1000)throw Error('Invalid batch.');const seen=new Set();const rows=entries.map(x=>{if(typeof x.code!=='string'||!Number.isSafeInteger(x.qty)||x.qty<1||x.qty>9999||seen.has(x.code))throw Error('Invalid quantity or duplicate code.');seen.add(x.code);const c=app.getCard(x.code);if(!c)throw Error('Unknown card: '+x.code);return {code:x.code,qty:x.qty,name:c.fullName||c.name||x.code};});
+    const total=rows.reduce((a,b)=>a+b.qty,0);if(window.confirm('Add '+total+' copies of '+rows.length+' confirmed printings to your active Vault collection?')){for(const row of rows){const before=app.owned(row.code);app.adjustOwned(row.code,row.qty,'Private scanner confirmed batch');if(app.owned(row.code)-before===row.qty)added.push(row.code);else throw Error('Quantity not applied for '+row.code);}message='Added '+total+' copies.';}}
+    catch(err){message='Review stopped: '+err.message+' ('+added.length+' completed entries).';}finally{handling=false;source.postMessage({type:'vault-private-scan-result',added,message},location.origin);}
+  });
+})();

@@ -1,0 +1,38 @@
+name: Private scanner test artifact
+on:
+  push:
+    branches: [private-local-scanner]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check private-scanner/scanner.mjs
+          node --check private-scanner/cardMatcher.mjs
+          node --check private-scanner-bridge.js
+          node --check manual-scanner.js
+          python -m py_compile private-scanner/build_index.py
+          python -m pip install Pillow==11.3.0
+          python private-scanner/build_index.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-scanner-preview
+          path: |
+            private-scanner/index.html
+            private-scanner/scanner.css
+            private-scanner/scanner.mjs
+            private-scanner/cardMatcher.mjs
+            private-scanner/card-hashes.json
+            private-scanner/LICENSE
+            private-scanner/README.md

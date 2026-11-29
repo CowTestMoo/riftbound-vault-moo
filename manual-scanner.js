@@ -77,7 +77,7 @@
       <div class="manual-scanner-head">
         <div><h3>Card Search</h3><p>Search the catalog, enter how many copies you have, and add them directly to your collection.</p></div>
       </div>
-      <button class="primary-btn" type="button" data-private-scanner>Private Camera Scanner (Test)</button>
+      <button class="primary-btn" type="button" data-private-scanner>Private Camera Scanner</button>
       <div class="manual-scanner-search">
         <input id="manualScannerSearch" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Search card name, set, or number" value="${esc(query)}">
       </div>

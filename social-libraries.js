@@ -9,7 +9,7 @@
   const COLOR_LABELS={sky:'Sky Blue'};
   let profile=null,publishing=false,publishTimer=0,profiles=[],libraries=new Map(),selectedId='',friendTab='collection',query='';
   let typeFilters=[],domainFilters=[],setFilters=[];
-  let catalogRef=null,catalogMap=new Map(),profileLoadPromise=null,lastPublishedHash='',lastBrowseLoadedAt=0;
+  let catalogRef=null,catalogMap=new Map(),profileLoadPromise=null,lastPublishedHash='',lastBrowseLoadedAt=0,browsePromise=null;
 
   const esc=(v='')=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const session=()=>window.RiftboundCloud?.getSession?.()||null;
@@ -77,6 +77,7 @@
     if(profileLoadPromise)return profileLoadPromise;
     profileLoadPromise=(async()=>{
       const rows=await api(`/rest/v1/profiles?user_id=eq.${encodeURIComponent(s.user.id)}&select=user_id,username,username_color`);
+      if(session()?.user?.id!==s.user.id)return null;
       profile=rows?.[0]||null;renderAccount();
       if(!profile)showUsername();else{setUsernameRequired(false);document.getElementById('usernameSetupDialog')?.close();schedulePublish(120)}
       window.dispatchEvent(new CustomEvent('riftbound-social-ready'));return profile;
@@ -122,10 +123,10 @@
     return {cards,wishlist,decks:sanitizedDecks(state.decks)};
   }
   async function publish(){
-    const s=session();if(!s?.user||!profile||publishing)return;
+    const s=session();if(!s?.user||profile?.user_id!==s.user.id||publishing||!window.RiftboundCloud?.isHydrated?.())return;
     const payload=publicPayload(),fingerprint=hash(payload);if(fingerprint===lastPublishedHash)return;publishing=true;
-    try{await api('/rest/v1/public_libraries?on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:s.user.id,...payload,updated_at:new Date().toISOString()}});lastPublishedHash=fingerprint}
-    catch(err){console.error('Library publish failed',err)}finally{publishing=false}
+    try{await api('/rest/v1/public_libraries?on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:s.user.id,...payload,updated_at:new Date().toISOString()}});if(session()?.user?.id===s.user.id)lastPublishedHash=fingerprint}
+    catch(err){console.error('Library publish failed',err)}finally{publishing=false;if(session()?.user?.id===s.user.id&&hash(publicPayload())!==fingerprint)schedulePublish()}
   }
   function schedulePublish(ms=650){clearTimeout(publishTimer);publishTimer=setTimeout(publish,ms)}
 
@@ -138,12 +139,16 @@
   function animateEntry(){const overlay=document.createElement('div');overlay.className='library-transition cosmic';overlay.innerHTML='<div class="cosmic-gate"><i></i><span>ENTERING LIBRARY</span><b>✦</b></div>';document.body.appendChild(overlay);requestAnimationFrame(()=>overlay.classList.add('go'));setTimeout(()=>overlay.remove(),1450)}
 
   async function loadBrowseData(force=false){
-    if(!force&&profiles.length&&Date.now()-lastBrowseLoadedAt<BROWSE_CACHE_MS)return;
-    const [profileRows,libraryRows]=await Promise.all([
+    if(!force&&lastBrowseLoadedAt&&Date.now()-lastBrowseLoadedAt<BROWSE_CACHE_MS)return;
+    if(browsePromise)return browsePromise;
+    const uid=session()?.user?.id;
+    const work=(async()=>{const [profileRows,libraryRows]=await Promise.all([
       api('/rest/v1/profiles?select=user_id,username,username_color&order=username.asc'),
       api('/rest/v1/public_libraries?select=user_id,cards,wishlist,decks,updated_at')
     ]);
-    profiles=Array.isArray(profileRows)?profileRows:[];libraries=new Map((Array.isArray(libraryRows)?libraryRows:[]).map(row=>[row.user_id,row]));lastBrowseLoadedAt=Date.now();
+    if(session()?.user?.id!==uid)return;
+    profiles=Array.isArray(profileRows)?profileRows:[];libraries=new Map((Array.isArray(libraryRows)?libraryRows:[]).map(row=>[row.user_id,row]));lastBrowseLoadedAt=Date.now();})();
+    browsePromise=work;try{return await work}finally{if(browsePromise===work)browsePromise=null;}
   }
   function renderUsers(value=''){
     const root=document.getElementById('friendUserList');if(!root)return;
@@ -214,7 +219,9 @@
     document.addEventListener('change',event=>{if(event.target.id==='usernameColorSelect')saveUsernameColor(event.target.value)});
     window.addEventListener('riftbound-local-change',event=>{if(event.detail?.key===APP_KEY)schedulePublish()});
     window.addEventListener('riftbound-cloud-restored',()=>schedulePublish(900));
-    window.addEventListener('riftbound-auth-storage-change',()=>{profile=null;lastPublishedHash='';lastBrowseLoadedAt=0;setTimeout(()=>loadOwnProfile(true).catch(console.error),80)});
+    window.addEventListener('riftbound-cloud-hydrated',()=>schedulePublish(900));
+    let knownUser=session()?.user?.id||'',authTimer=0;
+    window.addEventListener('riftbound-auth-storage-change',()=>{clearTimeout(authTimer);authTimer=setTimeout(()=>{const uid=session()?.user?.id||'';if(uid===knownUser)return;knownUser=uid;profile=null;lastPublishedHash='';lastBrowseLoadedAt=0;profiles=[];libraries=new Map();loadOwnProfile(true).catch(console.error);},80)});
   }
 
   async function init(){ensureUsernameDialog();ensureFriendScreen();bind();renderAccount();if(session()?.user)try{await loadOwnProfile()}catch(err){console.error('Profile load failed',err)}}

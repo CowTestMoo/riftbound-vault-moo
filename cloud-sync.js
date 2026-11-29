@@ -24,7 +24,7 @@
   function hasUnsyncedLocal(){const m=meta();return !!m.lastSyncedHash&&localHash()!==m.lastSyncedHash}
   function currentUserId(){return session?.user?.id||''}
   function isHydrated(){const id=currentUserId();return !!id&&hydratedUserId===id}
-  function resetHydration(){clearTimeout(syncTimer);syncTimer=0;hydratedUserId='';lastRemoteFingerprint=''}
+  function resetHydration(){clearTimeout(syncTimer);syncTimer=0;hydratedUserId='';lastRemoteFingerprint='';lastBackgroundCheck=0}
 
   const nativeSet=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){
@@ -104,7 +104,7 @@
     const snap=snapshot(),h=hash(snap),m=meta();
     if(m.lastSyncedHash===h){setStatus('Synced','ok');return true}
     syncing=true;setStatus('Syncing…','syncing');
-    try{const rows=await request('/rest/v1/vault_state?on_conflict=user_id',{method:'POST',token:s.access_token,headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:{user_id:s.user.id,state:snap,updated_at:nowIso()}}),updated=Array.isArray(rows)&&rows[0]?.updated_at||nowIso();setMeta({lastRemoteAt:updated,lastSyncedHash:h,localHash:h,lastSyncAt:nowIso()});lastRemoteFingerprint=`${updated}:${h}`;hydratedUserId=s.user.id;setStatus('Synced','ok');return true}catch(err){setStatus(navigator.onLine?'Sync error':'Offline','error');console.error('Cloud sync failed',err);return false}finally{syncing=false}
+    try{const rows=await request('/rest/v1/vault_state?on_conflict=user_id&select=updated_at',{method:'POST',token:s.access_token,headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:{user_id:s.user.id,state:snap,updated_at:nowIso()}}),updated=Array.isArray(rows)&&rows[0]?.updated_at||nowIso();setMeta({lastRemoteAt:updated,lastSyncedHash:h,localHash:h,lastSyncAt:nowIso()});lastRemoteFingerprint=`${updated}:${h}`;hydratedUserId=s.user.id;setStatus('Synced','ok');return true}catch(err){setStatus(navigator.onLine?'Sync error':'Offline','error');console.error('Cloud sync failed',err);return false}finally{syncing=false}
   }
   function scheduleSync(){
     clearTimeout(syncTimer);
@@ -129,6 +129,7 @@
       if(!remote){
         hydratedUserId=expectedUserId;
         await pushRemote({allowUnhydrated:true,allowDuringReconcile:true});
+        if(currentUserId()===expectedUserId&&isHydrated())window.dispatchEvent(new CustomEvent('riftbound-cloud-hydrated'));
         return;
       }
       const remoteState=remote.state||{},local=snapshot(),remoteHash=hash(remoteState),localNowHash=hash(local),fingerprint=`${remote.updated_at}:${remoteHash}`;
@@ -137,6 +138,7 @@
       hydratedUserId=expectedUserId;
       setMeta({lastRemoteAt:remote.updated_at,lastSyncedHash:remoteHash,localHash:remoteHash,lastSyncAt:nowIso()});
       setStatus(remoteHash===localNowHash?'Synced':'Cloud loaded','ok');
+      window.dispatchEvent(new CustomEvent('riftbound-cloud-hydrated'));
     })().catch(err=>{console.error('Cloud reconcile failed',err);setStatus(navigator.onLine?'Sync error':'Offline','error')}).finally(()=>{reconciling=null});
     return reconciling;
   }
@@ -174,7 +176,7 @@
   }
   window.RiftboundCloud={
     syncNow:async()=>{if(session&&!isHydrated())await reconcileAfterLogin(true);return pushRemote()},
-    signIn,signOut,getSession:()=>session,getFreshSession:freshSession,refreshSession,reconcile:()=>reconcileAfterLogin(true),backgroundSync
+    signIn,signOut,isHydrated,getSession:()=>session,getFreshSession:freshSession,refreshSession,reconcile:()=>reconcileAfterLogin(true),backgroundSync
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

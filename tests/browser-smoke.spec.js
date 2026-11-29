@@ -128,3 +128,16 @@ test('loan editor fits without horizontal scrolling', async ({ page }) => {
   await dialog.locator('[data-loan-manager-close]').click();
   await expect(dialog).toBeHidden();
 });
+
+
+test('private scanner loads locally without contacting a recognition server', async ({page}) => {
+  const remote=[];
+  await page.route('**/private-scanner/**',route=>route.continue());
+  page.on('request',request=>{try{const frame=request.frame();if(frame.url().includes('/private-scanner/')&&new URL(request.url()).origin!=='http://127.0.0.1:4173')remote.push(request.resourceType());}catch{}});
+  await page.goto('/private-scanner/index.html');
+  await expect(page.locator('#status')).toContainText(/Ready: .* indexed printings/, {timeout:25000});
+  await expect(page.locator('#start')).toBeEnabled();
+  await expect(page.locator('#stage')).toBeHidden();
+  await expect(page.locator('#matches')).toBeHidden();
+  expect(remote).toEqual([]);
+});

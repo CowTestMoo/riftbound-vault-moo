@@ -26,3 +26,4 @@ jobs:
             echo "Checking $file"
             node --check "$file"
           done < <(find . -maxdepth 1 -type f -name '*.js' -print0 | sort -z)
+          for file in private-scanner/*.mjs; do node --check "$file"; done
